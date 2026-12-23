@@ -1,0 +1,130 @@
+---
+title: "How many replicates are enough? Results"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+params:
+  summary_dir: "."
+  alpha: 0.05
+---
+
+<!--
+Render after ob run, pointing summary_dir at the summary node directory
+(out/.../summary.replicate_summary-HASH):
+  Rscript -e 'rmarkdown::render("report/interpretation.Rmd", params = list(summary_dir = "DIR"))'
+Figures are the PNGs the summary module wrote; tables are read from its TSVs.
+Replace every Interpretation block.
+-->
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(echo = FALSE, message = FALSE, warning = FALSE)
+d <- params$summary_dir
+fig <- function(name) knitr::include_graphics(file.path(d, "figures", paste0(name, ".png")))
+m <- read.delim(file.path(d, "metrics_long.tsv"))
+needed <- read.delim(file.path(d, "replicates_needed.tsv"))
+failed <- tryCatch(read.delim(file.path(d, "failed_runs.tsv")), error = function(e) data.frame())
+# Mean over seeds of one overall metric, as a dataset x method table with n as columns.
+by_n <- function(metric, digits = 2) {
+  x <- m[m$metric == metric & is.na(m$fc_bin), ]
+  a <- aggregate(value ~ dataset + method + n, data = x, FUN = mean)
+  w <- reshape(a, idvar = c("dataset", "method"), timevar = "n", direction = "wide")
+  names(w) <- sub("^value\\.", "n=", names(w))
+  w <- w[order(w$dataset, w$method), ]
+  w[, -(1:2)] <- round(w[, -(1:2)], digits)
+  w
+}
+```
+
+## Runs
+
+```{r runs}
+runs <- unique(m[c("run_id", "dataset", "method", "n", "seed")])
+knitr::kable(as.data.frame.matrix(table(runs$dataset, runs$method)),
+             caption = "Runs per dataset and method")
+truth_size <- unique(m[m$metric == "n_truth_de" & is.na(m$fc_bin), c("dataset", "value")])
+knitr::kable(setNames(truth_size, c("dataset", "truth DE genes")), row.names = FALSE,
+             caption = "Size of the consensus truth (>= 3 of 4 methods, all replicates)")
+```
+
+`r nrow(failed)` runs failed or had a failed input (`failed_runs.tsv`); they are
+left out of everything below.
+
+**Before reading the results, two properties of the truth.**
+
+1. It is built from *all* replicates, and every subsample is drawn from those same
+   replicates. As n approaches the group size, a subsample approaches the data the
+   truth came from, so TPR rises and FDR falls partly by construction (Schurch et al.
+   have the same property). Compare datasets at the same n, not at the same
+   fraction of the group size, and be careful with the largest n of the smallest
+   dataset.
+2. It is a consensus of the four methods being benchmarked, so it favours genes all
+   four agree on. Genes with small effects that only some methods find at full
+   size count as false positives here. On simulated data the consensus was precise
+   (few calls that were not simulated DE) but missed 20-37% of the simulated DE genes.
+
+## 1. Sensitivity: how many replicates?
+
+```{r}
+fig("01_tpr")
+knitr::kable(by_n("tpr"), row.names = FALSE, caption = "Mean TPR over seeds")
+knitr::kable(needed, row.names = FALSE, caption = "Smallest n with mean TPR >= target")
+```
+
+What to look for: the n at which each method reaches TPR 0.8 per dataset; how much
+later the human datasets get there than yeast (biological variability); whether the
+ranking of methods is the same across datasets.
+
+**Interpretation:** _TODO_
+
+## 2. Sensitivity by fold change
+
+```{r}
+fig("02_tpr_by_fc")
+```
+
+What to look for: compare with Schurch et al. (>= 6 replicates overall, >= 12 for
+small fold changes). Is the |log2FC| < 0.5 curve still rising at the largest n?
+
+**Interpretation:** _TODO_
+
+## 3. False discoveries
+
+```{r}
+fig("03_observed_fdr"); fig("04_fdr_tpr_curves")
+knitr::kable(by_n("observed_fdr", 3), row.names = FALSE,
+             caption = sprintf("Mean observed FDR at padj < %g", params$alpha))
+```
+
+What to look for, for the Li et al. (2022) question: do DESeq2 and edgeR exceed the
+nominal 5% on the large human cohorts but not on yeast? Does Wilcoxon only become
+usable at large n (it cannot reach padj < 0.05 below about n = 4-5 per group)?
+Keep property 2 of the truth in mind: part of the observed FDR is the truth missing
+real but small effects.
+
+**Interpretation:** _TODO_
+
+## 4. Effect sizes and stability
+
+```{r}
+fig("05_logfc_correlation"); fig("06_stability_jaccard"); fig("07_n_called")
+```
+
+What to look for: methods with similar TPR but different stability; whether log2FC
+estimates converge before the gene lists stabilise.
+
+**Interpretation:** _TODO_
+
+## 5. P-value distributions
+
+```{r, results = "asis"}
+for (f in sort(list.files(file.path(d, "figures"), "^08_pvalue_hist_.*png$"))) {
+  cat(sprintf("![](%s)\n\n", file.path(d, "figures", f)))
+}
+```
+
+What to look for: a spike near 0 (true DE genes) on a flat background. A U-shape or
+a slope towards 1 means miscalibrated tests; discrete steps at small n are expected
+for Wilcoxon.
+
+**Interpretation:** _TODO_
