@@ -7,7 +7,7 @@
 #         --output summary.metrics=PATH --output summary.figures=PATH \
 #         --from-files lineage.json [--alpha 0.05] [--tpr_target 0.8]
 #         [--data_stage data] [--sub_stage sub] [--de_stage de]
-#         [--min_n wilcoxon=8] [--note "text shown on every figure"]
+#         [--min_n wilcoxon=8] [--hist_n 2,10,20] [--note "text shown on every figure"]
 #
 # Declared outputs
 #   summary.metrics   metrics_long.tsv  one row per run x metric x fold-change bin
@@ -26,6 +26,9 @@ opt <- parse_ob_args()
 require_args(opt, "from-files")
 alpha <- num_arg(opt, "alpha", 0.05)
 tpr_target <- num_arg(opt, "tpr_target", 0.8)
+# n values shown in the p-value histograms, e.g. --hist_n 2,10,20
+hist_n <- if (is.null(opt$hist_n)) c(2, 10, 20) else
+  as.integer(strsplit(opt$hist_n, ",", fixed = TRUE)[[1]])
 stage <- function(key, default) if (is.null(opt[[key]])) default else opt[[key]]
 stages <- list(data = stage("data_stage", "data"), sub = stage("sub_stage", "sub"),
                de = stage("de_stage", "de"))
@@ -79,7 +82,7 @@ figures <- c(list(
   "05_logfc_correlation" = fig_logfc_cor(runs$scores),
   "06_stability_jaccard" = fig_stability(stab),
   "07_n_called"          = fig_n_called(runs$scores, alpha)),
-  setNames(lapply(datasets, function(d) fig_pvalue_hist(runs$pvalue_hist, d)),
+  setNames(lapply(datasets, function(d) fig_pvalue_hist(runs$pvalue_hist, d, hist_n)),
            paste0("08_pvalue_hist_", datasets)))
 figures <- Filter(Negate(is.null), figures)
 if (!is.null(opt$note)) figures <- lapply(figures, function(p) p + labs(subtitle = opt$note))

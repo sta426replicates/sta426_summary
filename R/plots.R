@@ -148,23 +148,45 @@ fig_n_called <- function(scores, alpha) {
                facet = facet_wrap(~dataset, scales = "free_y"))
 }
 
-fig_pvalue_hist <- function(hist, dataset, n_panels = 4) {
+# P-value histograms for one dataset: methods as rows, chosen n as columns.
+# `ns`: the n values to show; those not in the data are skipped, and without
+# any left, up to 3 spread-out n values are picked.
+fig_pvalue_hist <- function(hist, dataset, ns = c(2, 10, 20)) {
   h <- hist[hist$dataset == dataset, ]
   if (!nrow(h)) return(NULL)
-  ns <- pick_ns(h$n, n_panels)
+  ns <- intersect(ns, sort(unique(h$n)))
+  if (!length(ns)) ns <- pick_ns(h$n, 3)
   h <- h[h$n %in% ns, ]
+  # Pool seeds; scale to density so a uniform distribution sits at 1.
   agg <- aggregate(count ~ method + n + bin_lower + bin_upper, data = h, FUN = sum)
   tot <- aggregate(count ~ method + n, data = agg, FUN = sum)
   agg$density <- agg$count / tot$count[match(paste(agg$method, agg$n), paste(tot$method, tot$n))] /
     (agg$bin_upper - agg$bin_lower)
-  agg <- with_levels(agg)
+  # Genes tested per run (mean over seeds), shown in each panel.
+  per_run <- aggregate(count ~ method + n + seed, data = h, FUN = sum)
+  genes <- aggregate(count ~ method + n, data = per_run, FUN = mean)
+  agg <- with_levels(agg); genes <- with_levels(genes)
   agg$n_lab <- factor(paste0("n = ", agg$n), levels = paste0("n = ", ns))
-  ggplot(agg, aes(xmin = bin_lower, xmax = bin_upper, ymin = 0, ymax = density)) +
-    geom_rect(fill = "#257de0", colour = "white", linewidth = 0.3) +
-    geom_hline(yintercept = 1, linetype = "dashed", colour = "grey40") +
+  genes$n_lab <- factor(paste0("n = ", genes$n), levels = paste0("n = ", ns))
+  ymax <- max(agg$density)
+  ggplot(agg) +
+    geom_rect(aes(xmin = bin_lower, xmax = bin_upper, ymin = 0, ymax = density),
+              fill = "#257de0", colour = "white", linewidth = 0.25) +
+    geom_hline(yintercept = 1, linetype = "dashed", colour = "grey35", linewidth = 0.4) +
+    geom_text(data = genes, aes(x = 0.99, y = ymax * 1.22,
+                                label = paste(format(round(count), big.mark = ","), "genes tested")),
+              hjust = 1, vjust = 1, size = 3, colour = "grey30") +
     facet_grid(method ~ n_lab) +
-    scale_x_continuous("Raw p-value", breaks = c(0, 0.5, 1)) +
-    labs(y = "Density (seeds pooled)", title = paste("P-value histograms,", dataset),
-         caption = "Dashed line: uniform density. True DE genes pile up near 0; the rest should be flat.") +
-    theme_bench()
+    scale_x_continuous("Raw p-value", breaks = c(0, 0.5, 1), labels = c("0", "0.5", "1"),
+                       expand = expansion(mult = 0.01)) +
+    scale_y_continuous("Density (seeds pooled)", limits = c(0, ymax * 1.25),
+                       expand = expansion(mult = c(0, 0))) +
+    labs(title = paste("P-value distributions,", dataset),
+         caption = paste0("Raw p-values of all tested genes, pooled over seeds; dashed line: uniform ",
+                          "density. True DE genes form the spike at 0.\nDESeq2 tests all genes, the ",
+                          "other methods only genes passing filterByExpr, so the number of genes tested differs.")) +
+    theme_bench() +
+    theme(panel.grid.major.x = element_blank(),
+          panel.spacing = unit(0.9, "lines"),
+          strip.text.y = element_text(angle = 0, hjust = 0))
 }

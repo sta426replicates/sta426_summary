@@ -27,7 +27,7 @@ In 0.8 gather stages replace `metric_collectors`.
 run.R --output_dir DIR --name ID \
       --output summary.metrics=PATH --output summary.figures=PATH \
       --from-files lineage.json \
-      [--alpha 0.05] [--tpr_target 0.8] [--min_n wilcoxon=8] [--note TEXT]
+      [--alpha 0.05] [--tpr_target 0.8] [--min_n wilcoxon=8] [--hist_n 2,10,20] [--note TEXT]
       [--data_stage data] [--sub_stage sub] [--de_stage de]
 ```
 
@@ -60,7 +60,7 @@ Failed members go to `failed_runs.tsv`.
 | `05_logfc_correlation` | Pearson r of log2FC with the truth, truth-DE genes |
 | `06_stability_jaccard` | Jaccard index between seeds |
 | `07_n_called` | number of genes called |
-| `08_pvalue_hist_<dataset>` | p-value histograms, method x n |
+| `08_pvalue_hist_<dataset>` | raw p-value histograms, method x n (`--hist_n`, default 2,10,20), with the number of genes each method tested |
 
 Each method keeps a fixed colour and point shape in every figure
 (`METHOD_ORDER` in `R/plots.R`). Labels are ASCII only, because Snakemake runs
