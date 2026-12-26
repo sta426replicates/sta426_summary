@@ -98,7 +98,7 @@ fig_fdr <- function(scores, alpha) {
   d <- scores[scores$metric == "observed_fdr", ]
   lines_over_n(summarise_over_seeds(d, c("dataset", "method", "n")),
                sprintf("Observed FDR at padj < %g", alpha), "Observed vs nominal FDR",
-               sprintf("Dashed line: nominal FDR %g. FDR is 0 when nothing is called.", alpha),
+               sprintf("Dashed line: nominal FDR %g. Runs that call nothing have no FDR and are left out.", alpha),
                hline = alpha)
 }
 

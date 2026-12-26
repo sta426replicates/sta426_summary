@@ -11,7 +11,7 @@ params:
 
 <!--
 Render after ob run, pointing summary_dir at the summary node directory
-(out/.../summary.replicate_summary-HASH):
+(the directory holding metrics_long.tsv), as an absolute path:
   Rscript -e 'rmarkdown::render("report/interpretation.Rmd", params = list(summary_dir = "DIR"))'
 Figures are the PNGs the summary module wrote; tables are read from its TSVs.
 Replace every Interpretation block.
