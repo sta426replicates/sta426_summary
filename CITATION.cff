@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: "If you use this module, please cite it and the benchmark it reimplements."
+title: "sta426_summary: tables and figures for the STA426 replicate benchmark"
+abstract: >-
+  Omnibenchmark gather module. Collects every metrics run, labels it by method,
+  replicate number, seed and comparison from its lineage, and writes long tables,
+  stability (Jaccard) and figures.
+authors:
+  - given-names: "Amira"
+    family-names: "Wildberger"
+license: MIT
+version: 0.1.0
+references:
+  - type: article
+    title: "How many biological replicates are needed in an RNA-seq experiment and which differential expression tool should you use?"
+    authors: [{family-names: Schurch, given-names: Nicholas J.}, {name: "et al."}]
+    journal: RNA
+    year: 2016
+    doi: 10.1261/rna.053959.115
