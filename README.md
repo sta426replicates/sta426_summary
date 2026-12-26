@@ -15,10 +15,10 @@ In 0.8 gather stages replace `metric_collectors`.
     - {id: summary.metrics, path: metrics_long.tsv}
     - {id: summary.figures, path: figures.pdf}
   modules:
-    - id: replicate_summary
+    - id: replicate_curves
       repository: {url: https://github.com/sta426replicates/sta426_summary, commit: ...}
       parameters:
-        - {alpha: 0.05, tpr_target: 0.8}
+        - {alpha: 0.05, tpr_target: 0.8, sub_stage: subsample}
 ```
 
 ## Interface
@@ -55,7 +55,7 @@ Failed members go to `failed_runs.tsv`.
 |---|---|
 | `01_tpr` | TPR at padj < 0.05 vs n, per dataset |
 | `02_tpr_by_fc` | TPR by |log2FC| bin of the truth (dataset x bin) |
-| `03_observed_fdr` | observed vs nominal FDR |
+| `03_observed_fdr` | observed vs nominal FDR; runs that call nothing are left out |
 | `04_fdr_tpr_curves` | FDR-TPR curves at four values of n |
 | `05_logfc_correlation` | Pearson r of log2FC with the truth, truth-DE genes |
 | `06_stability_jaccard` | Jaccard index between seeds |
@@ -70,9 +70,10 @@ modules without a UTF-8 locale and the PDF device drops other characters.
 
 `report/interpretation.Rmd` reads the summary directory. It prints headline
 tables (e.g. the smallest n reaching TPR 0.8 per dataset and method) next to each figure,
-with what to look for and a TODO for your interpretation:
+with what to look for and a TODO for your interpretation. It is rendered by hand after
+a run, not by the pipeline. `summary_dir` must be an absolute path:
 
 ```
 Rscript -e 'rmarkdown::render("report/interpretation.Rmd",
-              params = list(summary_dir = "out/summary.replicate_summary-<hash>"))'
+              params = list(summary_dir = "/abs/path/to/out/summary/<node directory>"))'
 ```
